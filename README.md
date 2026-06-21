@@ -5,10 +5,11 @@ directly, and watch agents collaborate — with every message persisted, traceab
 
 Agent roles: **Manager** (orchestrator) · **Planner** · **Architect** · **Coder** · **QA/Publisher**.
 
-## Status — Step 1 of 6 (design only)
+## Status — all 6 steps built ✅
 
-This repo currently contains **design artifacts only**, per the delivery plan. No application code,
-dependency manifests, or Docker assets exist yet — those begin at Step 2 after approval.
+Full stack runs with `docker compose up --build` (frontend, API/WS, worker, Postgres, Redis). With
+operator AI keys configured, agents respond for real; without keys it runs in a deterministic stub
+mode. Deployment + hardening → [docs/04-deployment.md](docs/04-deployment.md).
 
 | Step | Scope | State |
 |---|---|---|
@@ -17,7 +18,7 @@ dependency manifests, or Docker assets exist yet — those begin at Step 2 after
 | **3** | Agent system + orchestrator (Manager, workers, loop control) | ✅ built — Claude provider + keyless stub, agent↔agent routing, hop_count loop guard |
 | **4** | Frontend chat UI (Next.js, Tailwind, live streaming) | ✅ built — see [frontend/](frontend/), verified in-browser |
 | **5** | GitHub + Email integration | ✅ built — QA-approval → commit + email triggers, graceful degradation |
-| 6 | Deployment guide | ⏳ next |
+| **6** | Deployment guide | ✅ built — full-stack compose (frontend dockerized) + [docs/04-deployment.md](docs/04-deployment.md) |
 
 ## Design documents
 
