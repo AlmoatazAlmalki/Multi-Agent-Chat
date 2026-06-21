@@ -1,0 +1,80 @@
+# Step 2 stack: Postgres + Redis + API (REST/WS) + echo worker.
+# Bring up:  docker compose up --build
+# Re-init schema after editing db/init.sql:  docker compose down -v && docker compose up --build
+#   (init.sql only runs on an EMPTY postgres volume.)
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: masp
+      POSTGRES_PASSWORD: masp
+      POSTGRES_DB: masp
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U masp -d masp"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://masp:masp@postgres:5432/masp
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: change-me-to-a-long-random-string
+      CORS_ORIGINS: "*"   # dev: bearer-token auth, no cookies. Pin to explicit origins for production.
+      JOB_QUEUE_KEY: masp:jobs
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://masp:masp@postgres:5432/masp
+      REDIS_URL: redis://redis:6379/0
+      JOB_QUEUE_KEY: masp:jobs
+      # Operator (shared) keys — read from a root .env file, NOT committed. Empty => stub/recorded mode.
+      # The worker is the only process that calls AI providers / GitHub / SMTP.
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.5}   # the model this OpenAI project has access to; override in .env
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AGENT_MODEL: ${AGENT_MODEL:-claude-opus-4-8}
+      MAX_HOPS: ${MAX_HOPS:-12}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_DEFAULT_REPO: ${GITHUB_DEFAULT_REPO:-}
+      GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-multi-agent@localhost}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
