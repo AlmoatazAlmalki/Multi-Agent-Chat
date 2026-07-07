@@ -150,11 +150,11 @@ def _chunks(text: str, size: int):
 # Ordered provider preference per role (docs/01-architecture.md). First `available` one wins;
 # otherwise we fall through to the always-available stub.
 ROLE_PREFERENCE: dict[str, list[str]] = {
-    "manager": ["claude"],
-    "coder": ["claude"],
-    "qa": ["claude"],
+    "manager": ["claude", "openai"],
+    "coder": ["claude", "openai"],
+    "qa": ["claude", "openai"],
     "architect": ["openai", "claude"],  # Architect runs on OpenAI (Claude fallback)
-    "planner": ["claude", "gemini"],
+    "planner": ["claude", "openai"],  # gemini is unimplemented; OpenAI is the real fallback
 }
 
 
