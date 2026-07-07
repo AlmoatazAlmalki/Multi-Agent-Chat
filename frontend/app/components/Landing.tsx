@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { FloatingIconsHero, type FloatingIconsHeroProps } from "@/components/ui/floating-icons-hero-section";
+import ButtonSocialIconDemo from "./ButtonSocialIconDemo";
 import Login from "./Login";
 import type { User } from "../lib/types";
 
@@ -105,7 +106,25 @@ const landingIcons: FloatingIconsHeroProps["icons"] = [
   { id: 12, icon: IconYouTube, className: "bottom-[5%] right-[45%]" },
 ];
 
-/** Pre-login landing: floating-icons hero on top, the login form one scroll below (#login). */
+// The five-agent pipeline, in execution order, as shown in the About section.
+const PIPELINE = [
+  { role: "Manager", color: "bg-violet-400", desc: "Receives your request and orchestrates the team" },
+  { role: "Planner", color: "bg-amber-400", desc: "Breaks it into a clear, ordered plan" },
+  { role: "Architect", color: "bg-cyan-400", desc: "Designs the system and key decisions" },
+  { role: "Coder", color: "bg-emerald-400", desc: "Implements the design and writes the code" },
+  { role: "QA", color: "bg-pink-400", desc: "Reviews, approves and records the build to GitHub" },
+];
+
+const FEATURES = [
+  { title: "Real-time team chat", desc: "Watch agents think, stream replies and hand off to each other live." },
+  { title: "Any language", desc: "Write in Arabic or any language — the team understands and replies in kind." },
+  { title: "Your GitHub, your repos", desc: "Connect GitHub and every project gets its own repo under YOUR account." },
+  { title: "Token-smart pauses", desc: "When the team truly needs a decision, it pauses and waits — no wasted tokens." },
+  { title: "Full control", desc: "Stop a running conversation anytime; every message is persisted and traceable." },
+  { title: "Direct agent rooms", desc: "Chat one-on-one with the Planner, Architect, Coder or QA when you need to." },
+];
+
+/** Pre-login landing: hero → what-the-site-does (About) → login form (#login). */
 export default function Landing({ onAuth }: { onAuth: (token: string, user: User) => void }) {
   return (
     <div className="flex flex-col">
@@ -116,6 +135,48 @@ export default function Landing({ onAuth }: { onAuth: (token: string, user: User
         ctaHref="#login"
         icons={landingIcons}
       />
+
+      {/* About — what Cortex AI is and what it does */}
+      <section id="about" className="mx-auto w-full max-w-5xl px-6 py-20">
+        <h2 className="text-center text-3xl font-bold tracking-tight">What is Cortex AI?</h2>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-[15px] leading-relaxed text-muted-foreground">
+          Cortex AI is a private platform where a team of five AI agents builds software for you.
+          You describe what you want in plain words — the team plans it, designs it, writes the code,
+          reviews it and records the approved build to your GitHub. You watch every step happen live,
+          in one chat.
+        </p>
+
+        {/* Pipeline */}
+        <div className="mt-12 grid gap-3 sm:grid-cols-5">
+          {PIPELINE.map((p, i) => (
+            <div key={p.role} className="relative rounded-xl border border-border bg-card p-4">
+              <div className="flex items-center gap-2">
+                <span className={`h-2.5 w-2.5 rounded-full ${p.color}`} />
+                <span className="text-sm font-semibold">{p.role}</span>
+                <span className="ml-auto text-[10px] text-muted-foreground">{i + 1}</span>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{p.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Features */}
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f) => (
+            <div key={f.title} className="rounded-xl border border-border bg-card/60 p-4">
+              <div className="text-sm font-semibold">{f.title}</div>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{f.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Quick social sign-in */}
+        <div className="mt-14 text-center">
+          <div className="mb-4 text-sm text-muted-foreground">Sign in with</div>
+          <ButtonSocialIconDemo />
+        </div>
+      </section>
+
       <div id="login" className="flex min-h-screen items-center justify-center">
         <Login onAuth={onAuth} />
       </div>
