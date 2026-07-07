@@ -10,6 +10,18 @@ import re
 
 _VERDICT_RE = re.compile(r"verdict\s*:\s*(approve|reject)", re.IGNORECASE)
 
+# An agent signals it is blocked on the user with a line: `NEEDS_INPUT: <question>`. Anchored on the
+# marker only — question-mark heuristics would fire on every rhetorical question agents ask.
+_NEEDS_INPUT_RE = re.compile(r"^\s*NEEDS[_ ]INPUT\s*:\s*(.+)", re.IGNORECASE | re.MULTILINE)
+
+
+def needs_input(text: str) -> str | None:
+    """Return the agent's question if it explicitly asked the user for input, else None."""
+    if not text:
+        return None
+    m = _NEEDS_INPUT_RE.search(text)
+    return m.group(1).strip() if m else None
+
 
 def detect_verdict(text: str) -> str | None:
     if not text:

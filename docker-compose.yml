@@ -39,6 +39,16 @@ services:
       JWT_SECRET: change-me-to-a-long-random-string
       CORS_ORIGINS: "*"   # dev: bearer-token auth, no cookies. Pin to explicit origins for production.
       JOB_QUEUE_KEY: masp:jobs
+      # Per-user GitHub OAuth. client_secret lives ONLY here (api does the code exchange).
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-http://localhost:8000/auth/github/callback}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost:8000/auth/google/callback}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:3000}
+      # Token-encryption key — MUST be identical on api and worker (worker decrypts to push).
+      TOKEN_ENC_KEY: ${TOKEN_ENC_KEY:-}
     ports:
       - "8000:8000"
     depends_on:
@@ -65,6 +75,8 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITHUB_DEFAULT_REPO: ${GITHUB_DEFAULT_REPO:-}
       GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
+      # Same key as the api — the worker decrypts each project owner's token to push commits.
+      TOKEN_ENC_KEY: ${TOKEN_ENC_KEY:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

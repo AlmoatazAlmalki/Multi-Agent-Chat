@@ -45,9 +45,26 @@ class Settings(BaseSettings):
     chain_first_agent: str = "manager"
 
     # --- Step 5: GitHub + Email (all optional; empty => recorded/degraded mode, no external calls) ---
-    github_token: str = ""        # env GITHUB_TOKEN — repo:contents write scope
-    github_default_repo: str = "" # "owner/repo" fallback when a project has no github_repo
+    # DEPRECATED operator token/repo — kept only so old .env files still parse. NO LONGER USED for
+    # pushes: every project pushes with its OWNER's connected GitHub account (per-user OAuth below).
+    github_token: str = ""
+    github_default_repo: str = ""
     github_branch: str = "main"
+
+    # --- Per-user GitHub OAuth (each user connects their OWN account; repos are created under it) ---
+    # Register a GitHub OAuth App; callback = {api}/auth/github/callback. client_secret lives ONLY on
+    # the api service. The token-encryption key must be present on BOTH api and worker.
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = ""
+    github_oauth_scope: str = "repo"                       # repo => can create private repos + push
+    github_callback_url: str = "http://localhost:8000/auth/github/callback"
+
+    # --- Social LOGIN (GitHub reuses the OAuth App above; Google needs its own OAuth client) ---
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_callback_url: str = "http://localhost:8000/auth/google/callback"
+    frontend_base_url: str = "http://localhost:3000"       # where the browser returns after connecting
+    token_enc_key: str = ""                                # Fernet key material; empty => derived from jwt_secret
 
     smtp_host: str = ""
     smtp_port: int = 587

@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .redis_client import redis_client
-from .routers import agents, audit, auth, commits, projects, threads
+from .routers import agents, audit, auth, commits, github_oauth, google_oauth, projects, threads
 from .ws import endpoint as ws_endpoint
 from .ws.subscriber import run_subscriber
 
@@ -51,6 +51,8 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(github_oauth.router)
+app.include_router(google_oauth.router)
 app.include_router(projects.router)
 app.include_router(threads.router)
 app.include_router(agents.router)

@@ -11,7 +11,9 @@ export interface Project {
   id: string;
   name: string;
   description?: string | null;
+  github_repo?: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface Thread {
@@ -40,6 +42,7 @@ export interface Message {
   content: string;
   is_streaming: boolean;
   created_at?: string;
+  optimistic?: boolean; // local-only: user message echoed instantly before the server round-trip
 }
 
 export interface Commit {

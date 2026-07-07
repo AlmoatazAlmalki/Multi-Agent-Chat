@@ -15,11 +15,11 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..agents.verdict import detect_verdict
-from ..events import MESSAGE_CREATED, ROUTING_UPDATE, SYSTEM_NOTICE, envelope
+from ..agents.verdict import detect_verdict, needs_input
+from ..events import AGENT_STATUS, MESSAGE_CREATED, ROUTING_UPDATE, SYSTEM_NOTICE, envelope
 from ..integrations.email import notify
 from ..integrations.github import record_commit
-from ..models import AuditLog, Conversation, Message
+from ..models import Agent, AuditLog, Conversation, Message
 from ..redis_client import channel_project, channel_thread, enqueue_job, publish
 from ..serializers import message_payload
 
@@ -109,6 +109,44 @@ async def advance_chain(session: AsyncSession, redis, conversation_id: UUID, cur
                       envelope(SYSTEM_NOTICE, {"project_id": pid, "level": "info",
                                                "text": "Conversation complete.",
                                                "conversation_id": str(conv.id)}))
+        return
+
+    # Pause-for-input: if the agent explicitly asked the user for a decision/missing requirement
+    # (`NEEDS_INPUT:` marker), stop the chain HERE — no next agent is enqueued, so no more tokens are
+    # spent. The conversation stays 'active' so the user's reply attaches to it and resumes with full
+    # context (see ws/endpoint._message_send).
+    last_msg = await session.scalar(
+        select(Message)
+        .where(Message.conversation_id == conv.id, Message.sender == current_role)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    if last_msg is not None and needs_input(last_msg.content) is not None:
+        agent = await session.scalar(
+            select(Agent).where(Agent.project_id == conv.project_id, Agent.role == current_role)
+        )
+        if agent is not None:
+            agent.status = "waiting"
+            agent.status_changed_at = _now()
+        notice = Message(
+            project_id=conv.project_id, thread_id=conv.origin_thread, conversation_id=conv.id,
+            sender="system", receiver="user", type="system_message",
+            content="⏸ Paused — the team needs your input before continuing (this saves tokens). "
+                    "Reply above to continue where it left off.",
+        )
+        session.add(notice)
+        session.add(_audit(conv, current_role, "conversation.await_input", {"role": current_role}))
+        await session.commit()
+        await session.refresh(notice)
+        await publish(redis, channel_thread(str(conv.origin_thread)),
+                      envelope(MESSAGE_CREATED, message_payload(notice), str(conv.origin_thread)))
+        await publish(redis, channel_project(pid),
+                      envelope(AGENT_STATUS, {"project_id": pid, "agent_role": current_role, "status": "waiting"}))
+        await publish(redis, channel_project(pid),
+                      envelope(ROUTING_UPDATE, {"project_id": pid, "conversation_id": str(conv.id),
+                                                "from": current_role, "to": None,
+                                                "hop_count": conv.hop_count, "max_hops": conv.max_hops,
+                                                "status": "awaiting"}))
         return
 
     # Loop guard: halt BEFORE the hop count would exceed max_hops (CHECK hop_count <= max_hops).

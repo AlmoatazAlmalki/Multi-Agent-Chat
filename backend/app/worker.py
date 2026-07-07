@@ -26,7 +26,7 @@ from .agents.providers import resolve_providers
 from .config import settings
 from .db import SessionLocal
 from .events import AGENT_STATUS, MESSAGE_CREATED, STREAM_DELTA, STREAM_END, STREAM_START, envelope
-from .models import Agent, AuditLog, Message
+from .models import Agent, AuditLog, Conversation, Message
 from .orchestrator.manager import advance_chain, load_context, next_role
 from .orchestrator.router import WORKING_STATUS
 from .redis_client import channel_project, channel_thread, make_redis, publish
@@ -81,6 +81,15 @@ async def _run_agent_turn(redis, job: dict) -> None:
     working = WORKING_STATUS.get(target, "thinking")
 
     async with SessionLocal() as session:
+        # A chain turn whose conversation was halted/completed (e.g. user hit Stop after this job was
+        # already queued) must NOT run — otherwise the stopped chain keeps producing agent turns.
+        if mode == "chain" and conv_uuid is not None:
+            conv = await session.get(Conversation, conv_uuid)
+            if conv is None or conv.status != "active":
+                log.info("skipping %s turn — conversation %s is %s", target, conv_uuid,
+                         conv.status if conv else "missing")
+                return
+
         await _set_agent_status(redis, session, project_id, target, working)
 
         if conv_uuid is not None:

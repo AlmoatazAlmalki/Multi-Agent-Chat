@@ -39,6 +39,19 @@ class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: Optional[str] = None
     github_repo: Optional[str] = None
+    private: bool = True  # visibility of the auto-created GitHub repo (owner chooses per project)
+
+
+class GithubStatus(BaseModel):
+    connected: bool
+    login: Optional[str] = None
+
+
+class ProjectUpdate(BaseModel):
+    """Partial update — only provided fields are changed."""
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = None
+    github_repo: Optional[str] = None
 
 
 class ProjectOut(BaseModel):
@@ -48,6 +61,7 @@ class ProjectOut(BaseModel):
     description: Optional[str] = None
     github_repo: Optional[str] = None
     created_at: datetime
+    updated_at: datetime
 
 
 class ThreadOut(BaseModel):

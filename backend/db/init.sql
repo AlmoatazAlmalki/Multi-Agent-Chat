@@ -48,11 +48,13 @@ CREATE TYPE email_trigger AS ENUM (
 -- Identity
 -- ============================================================
 CREATE TABLE users (
-    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    email         TEXT NOT NULL UNIQUE,
-    display_name  TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email            TEXT NOT NULL UNIQUE,
+    display_name     TEXT NOT NULL,
+    password_hash    TEXT NOT NULL,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    github_login     TEXT,          -- the connected GitHub username (per-user OAuth)
+    github_token_enc TEXT           -- Fernet-encrypted OAuth access token; NULL => not connected
 );
 
 -- ============================================================

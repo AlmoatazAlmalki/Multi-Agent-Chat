@@ -1,6 +1,7 @@
-"""GitHub integration. On QA approval the Manager records a commit and, when a token + repo are
-configured, pushes a run-summary file via the GitHub contents API. Status uses the schema enum
-exactly: `committed` = recorded (no token), `pushed` = real push succeeded, `failed` = push errored.
+"""GitHub integration. Every project pushes with its OWNER's connected GitHub account (per-user
+OAuth) — there is deliberately NO operator/shared token fallback. Status uses the schema enum
+exactly: `committed` = recorded (owner not connected / no repo), `pushed` = push succeeded,
+`failed` = push errored.
 """
 from __future__ import annotations
 
@@ -10,19 +11,52 @@ import logging
 import httpx
 
 from ..config import settings
+from ..crypto import decrypt
 from ..events import COMMIT_CREATED, MESSAGE_CREATED, envelope
-from ..models import AuditLog, Commit, Conversation, Message, Project
+from ..models import AuditLog, Commit, Conversation, Message, Project, User
 from ..redis_client import channel_project, channel_thread, publish
 
 log = logging.getLogger("integrations.github")
 
 
+async def create_user_repo(token: str, name: str, private: bool, description: str = "") -> tuple[str, str]:
+    """Create a repo under the authenticated user's account. Returns (full_name, html_url).
+
+    Raises httpx.HTTPStatusError; 422 typically means the name already exists (caller retries with a
+    suffix). `auto_init=True` gives the repo a default branch so later contents PUTs succeed.
+    """
+    async with httpx.AsyncClient(timeout=20) as client:
+        r = await client.post(
+            "https://api.github.com/user/repos",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+            json={"name": name, "private": private, "description": description or "Created by Multi-Agent Platform",
+                  "auto_init": True},
+        )
+        r.raise_for_status()
+        data = r.json()
+    return data["full_name"], data["html_url"]
+
+
+async def _owner_token(session, project: Project | None) -> str | None:
+    """The project owner's decrypted GitHub token, or None if the owner hasn't connected GitHub."""
+    if project is None:
+        return None
+    owner = await session.get(User, project.owner_id)
+    if owner is None or not owner.github_token_enc:
+        return None
+    try:
+        return decrypt(owner.github_token_enc)
+    except Exception:  # noqa: BLE001 — corrupt/rotated key: treat as not connected rather than crash
+        log.warning("failed to decrypt github token for user %s", project.owner_id)
+        return None
+
+
 async def record_commit(session, redis, conv: Conversation, qa_message: Message) -> Commit:
-    """Called only on a QA APPROVE. Records a commit (and pushes if configured), then surfaces it in
-    chat and via a commit.created event."""
+    """Called only on a QA APPROVE. Pushes with the project OWNER's token to the project's own repo.
+    No shared/operator credentials are ever used."""
     project = await session.get(Project, conv.project_id)
-    repo = (project.github_repo if project else None) or settings.github_default_repo
-    token = settings.github_token
+    repo = project.github_repo if project else None      # per-project repo ONLY — no default fallback
+    token = await _owner_token(session, project)         # owner's token ONLY — no operator fallback
 
     sha: str | None = None
     url: str | None = None
@@ -40,7 +74,7 @@ async def record_commit(session, redis, conv: Conversation, qa_message: Message)
 
     commit = Commit(
         project_id=conv.project_id, message_id=qa_message.id,
-        repo=repo or "(no repo configured)", branch=settings.github_branch,
+        repo=repo or "(no repo — owner not connected)", branch=settings.github_branch,
         commit_message=f"QA approved conversation {conv.id}",
         sha=sha, url=url, status=status, author="qa",
     )
@@ -49,11 +83,14 @@ async def record_commit(session, redis, conv: Conversation, qa_message: Message)
                          entity_type="commit", payload={"status": status, "repo": repo, "error": error}))
     await session.flush()  # assigns commit.id
 
-    summary = f"✅ Commit recorded for {repo or '(no repo)'} — status: {status}"
     if url:
-        summary += f"\n{url}"
+        summary = f"✅ Pushed to {repo} — {status}\n{url}"
     elif not token:
-        summary += " (no GITHUB_TOKEN configured — recorded only)"
+        summary = "📝 Commit recorded — connect your GitHub account to push it to your own repo."
+    elif not repo:
+        summary = "📝 Commit recorded — this project has no repo yet."
+    else:
+        summary = f"⚠️ Push to {repo} failed — {error or 'unknown error'}. Recorded only."
     note = Message(project_id=conv.project_id, thread_id=conv.origin_thread, conversation_id=conv.id,
                    sender="system", receiver="user", type="system_message", content=summary)
     session.add(note)

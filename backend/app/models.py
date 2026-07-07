@@ -62,6 +62,9 @@ class User(Base):
     display_name = Column(Text, nullable=False)
     password_hash = Column(Text, nullable=False)
     created_at = _created_at()
+    # Per-user GitHub connection (OAuth). Token is stored Fernet-encrypted (see app/crypto.py).
+    github_login = Column(Text)
+    github_token_enc = Column(Text)
 
 
 class Project(Base):

@@ -8,12 +8,14 @@ agent's reply comes back asynchronously through the Redis->WS subscriber.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 import jwt
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 
+from ..agents.verdict import needs_input
 from ..db import SessionLocal
 from ..events import (
     AGENT_TYPING,
@@ -27,13 +29,14 @@ from ..events import (
     ERROR,
     MESSAGE_CREATED,
     PONG,
+    ROUTING_UPDATE,
     SYSTEM_NOTICE,
     THREAD_HISTORY,
     envelope,
 )
 from ..config import settings
 from ..models import AuditLog, Conversation, Message, ProjectMember, Thread
-from ..redis_client import channel_thread, enqueue_job, publish, redis_client
+from ..redis_client import channel_project, channel_thread, enqueue_job, publish, redis_client
 from ..security import decode_access_token
 from ..serializers import message_payload
 from .manager import manager
@@ -166,15 +169,36 @@ async def _message_send(ws: WebSocket, user_id: str, payload: dict) -> None:
         is_chain = thread.kind == "user_manager"
         conv = None
         if is_chain:
-            try:
-                requested = int(payload.get("max_hops"))
-            except (TypeError, ValueError):
-                requested = settings.max_hops
-            max_hops = max(1, min(requested, settings.max_hops))
-            target = settings.chain_first_agent
-            conv = Conversation(project_id=thread.project_id, origin_thread=thread.id, max_hops=max_hops)
-            session.add(conv)
-            await session.flush()  # assigns conv.id
+            # Resume: if the newest conversation on this thread is paused waiting for the user (its last
+            # agent message carried a NEEDS_INPUT marker), attach this reply to THAT conversation and
+            # re-run the agent that asked — it continues with full context instead of a fresh, blank chain.
+            latest = await session.scalar(
+                select(Conversation)
+                .where(Conversation.origin_thread == thread.id)
+                .order_by(Conversation.created_at.desc())
+                .limit(1)
+            )
+            if latest is not None and latest.status == "active":
+                pending = await session.scalar(
+                    select(Message)
+                    .where(Message.conversation_id == latest.id, Message.sender.notin_(["user", "system"]))
+                    .order_by(Message.created_at.desc())
+                    .limit(1)
+                )
+                if pending is not None and needs_input(pending.content) is not None:
+                    conv = latest
+                    target = pending.sender  # re-run the agent that asked, now with the user's answer
+
+            if conv is None:
+                try:
+                    requested = int(payload.get("max_hops"))
+                except (TypeError, ValueError):
+                    requested = settings.max_hops
+                max_hops = max(1, min(requested, settings.max_hops))
+                target = settings.chain_first_agent
+                conv = Conversation(project_id=thread.project_id, origin_thread=thread.id, max_hops=max_hops)
+                session.add(conv)
+                await session.flush()  # assigns conv.id
         else:
             target = thread.agent_role or "manager"
 
@@ -220,25 +244,52 @@ async def _message_send(ws: WebSocket, user_id: str, payload: dict) -> None:
 
 
 async def _interrupt(user_id: str, payload: dict) -> None:
-    """Step-3 placeholder: record the interrupt and notify. Real redirect logic lands with the orchestrator."""
+    """User pressed Stop: halt the active conversation. Both `advance_chain` and the worker's
+    pre-turn guard check `conv.status`, so flipping it to 'halted' stops the chain after the
+    in-flight turn — no further agents run."""
     project_id = payload.get("project_id")
-    if not project_id:
+    conversation_id = payload.get("conversation_id")
+    if not project_id or not conversation_id:
         return
+
     async with SessionLocal() as session:
-        async with session.begin():
-            session.add(
-                AuditLog(
-                    project_id=UUID(str(project_id)),
-                    actor="user",
-                    actor_user_id=UUID(user_id),
-                    action="agent.interrupt",
-                    entity_type="conversation",
-                    entity_id=UUID(str(payload["conversation_id"])) if payload.get("conversation_id") else None,
-                    payload={"reason": payload.get("reason")},
-                )
+        if not await _is_member(session, UUID(str(project_id)), user_id):
+            return
+        conv = await session.get(Conversation, UUID(str(conversation_id)))
+        if conv is None or conv.status != "active":
+            return  # already completed/halted, or unknown — nothing to stop
+
+        conv.status = "halted"
+        conv.closed_at = datetime.now(timezone.utc)
+        notice = Message(
+            project_id=conv.project_id, thread_id=conv.origin_thread, conversation_id=conv.id,
+            sender="system", receiver="user", type="system_message",
+            content="Conversation stopped by the user.",
+        )
+        session.add(notice)
+        session.add(
+            AuditLog(
+                project_id=conv.project_id, actor="user", actor_user_id=UUID(user_id),
+                action="conversation.halt", entity_type="conversation", entity_id=conv.id,
+                payload={"reason": payload.get("reason") or "user_stop"},
             )
-    await publish(
-        redis_client,
-        f"project:{project_id}",
-        envelope(SYSTEM_NOTICE, {"level": "info", "text": "Interrupt received (orchestrator wiring arrives in Step 3)."}),
-    )
+        )
+        await session.commit()
+        await session.refresh(notice)
+
+        pid = str(conv.project_id)
+        origin = str(conv.origin_thread)
+        cid = str(conv.id)
+        hop_count, max_hops = conv.hop_count, conv.max_hops
+        notice_payload = message_payload(notice)
+
+    await publish(redis_client, channel_thread(origin),
+                  envelope(MESSAGE_CREATED, notice_payload, origin))
+    await publish(redis_client, channel_project(pid),
+                  envelope(ROUTING_UPDATE, {"project_id": pid, "conversation_id": cid,
+                                            "from": None, "to": None, "hop_count": hop_count,
+                                            "max_hops": max_hops, "status": "halted"}))
+    await publish(redis_client, channel_project(pid),
+                  envelope(SYSTEM_NOTICE, {"project_id": pid, "level": "warning",
+                                           "text": "Conversation stopped by user.",
+                                           "conversation_id": cid}))

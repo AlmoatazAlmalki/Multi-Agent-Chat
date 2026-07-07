@@ -11,3 +11,4 @@ python-multipart>=0.0.9
 email-validator>=2.1
 anthropic>=0.40           # Step 3: Claude provider (primary coder + QA)
 openai>=1.40             # Step 3+: OpenAI provider (Architect role)
+cryptography>=42         # Fernet encryption for per-user GitHub OAuth tokens

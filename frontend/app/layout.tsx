@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Multi-Agent Platform",
-  description: "Private real-time multi-agent AI chat",
+  title: "Cortex AI — Multi-Agent Platform",
+  description: "Coding with Cortex AI — your private real-time multi-agent dev team",
 };
 
 export default function RootLayout({

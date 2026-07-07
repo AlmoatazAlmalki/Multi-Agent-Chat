@@ -7,6 +7,16 @@ interface Token {
   user: User;
 }
 
+/** Error thrown by every failed request. `status` lets callers react to 401 (expired session). */
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function req<T>(
   method: string,
   path: string,
@@ -28,7 +38,7 @@ async function req<T>(
     } catch {
       /* ignore */
     }
-    throw new Error(detail);
+    throw new ApiError(res.status, detail);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
@@ -40,8 +50,20 @@ export const api = {
     req<Token>("POST", "/auth/login", b),
   me: (t: string) => req<User>("GET", "/auth/me", undefined, t),
   listProjects: (t: string) => req<Project[]>("GET", "/projects", undefined, t),
-  createProject: (b: { name: string; description?: string }, t: string) =>
+  createProject: (b: { name: string; description?: string; private?: boolean }, t: string) =>
     req<Project>("POST", "/projects", b, t),
+  githubStatus: (t: string) =>
+    req<{ connected: boolean; login?: string | null }>("GET", "/auth/github", undefined, t),
+  githubAuthorizeUrl: (t: string) =>
+    req<{ authorize_url: string }>("GET", "/auth/github/authorize", undefined, t),
+  githubDisconnect: (t: string) => req<void>("DELETE", "/auth/github", undefined, t),
+  updateProject: (
+    pid: string,
+    b: { name?: string; description?: string | null; github_repo?: string | null },
+    t: string
+  ) => req<Project>("PATCH", `/projects/${pid}`, b, t),
+  deleteProject: (pid: string, t: string) =>
+    req<void>("DELETE", `/projects/${pid}`, undefined, t),
   listThreads: (pid: string, t: string) =>
     req<Thread[]>("GET", `/projects/${pid}/threads`, undefined, t),
   listAgents: (pid: string, t: string) =>

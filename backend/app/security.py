@@ -47,3 +47,35 @@ def create_access_token(subject: str) -> str:
 def decode_access_token(token: str) -> dict:
     """Raises jwt.PyJWTError on invalid/expired tokens."""
     return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+
+
+def create_state_token(user_id: str) -> str:
+    """Short-lived signed token carried as the OAuth `state` param (CSRF + ties callback to user)."""
+    now = datetime.now(timezone.utc)
+    payload = {"sub": user_id, "purpose": "github_oauth",
+               "iat": int(now.timestamp()), "exp": int((now + timedelta(minutes=10)).timestamp())}
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_state_token(token: str) -> str:
+    """Return the user id from an OAuth state token; raises jwt.PyJWTError if invalid/expired/wrong purpose."""
+    claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    if claims.get("purpose") != "github_oauth":
+        raise jwt.InvalidTokenError("wrong purpose")
+    return claims["sub"]
+
+
+def create_login_state_token(provider: str) -> str:
+    """State for social LOGIN (no user exists yet) — CSRF-protects the callback."""
+    now = datetime.now(timezone.utc)
+    payload = {"purpose": "oauth_login", "provider": provider,
+               "iat": int(now.timestamp()), "exp": int((now + timedelta(minutes=10)).timestamp())}
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_login_state_token(token: str) -> str:
+    """Return the provider from a login state token; raises jwt.PyJWTError if invalid/expired/wrong purpose."""
+    claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    if claims.get("purpose") != "oauth_login":
+        raise jwt.InvalidTokenError("wrong purpose")
+    return claims["provider"]
