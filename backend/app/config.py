@@ -5,6 +5,7 @@ backend/worker process env. Step 2 needs none of those — only DB, Redis and JW
 """
 from __future__ import annotations
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,21 @@ class Settings(BaseSettings):
     # Core infra
     database_url: str = "postgresql+asyncpg://masp:masp@localhost:5432/masp"
     redis_url: str = "redis://localhost:6379/0"
+
+    @field_validator("database_url")
+    @classmethod
+    def _force_asyncpg_driver(cls, v: str) -> str:
+        """Managed hosts (Railway/Render/Heroku) hand out `postgres://` or `postgresql://`. The async
+        engine REQUIRES the `+asyncpg` driver, so normalize any Postgres URL to it. Also strip a
+        `sslmode=` query param (a libpq/psycopg option asyncpg rejects) if a public URL includes it."""
+        if v.startswith("postgres://"):
+            v = "postgresql://" + v[len("postgres://"):]
+        if v.startswith("postgresql://"):
+            v = "postgresql+asyncpg://" + v[len("postgresql://"):]
+        if "sslmode=" in v:
+            import re
+            v = re.sub(r"[?&]sslmode=[^&]*", "", v).rstrip("?&")
+        return v
 
     # Auth
     jwt_secret: str = "dev-insecure-change-me"
