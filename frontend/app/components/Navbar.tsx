@@ -29,6 +29,7 @@ export default function Navbar() {
         </a>
 
         <div className="ml-auto hidden items-center gap-6 text-sm text-muted-foreground sm:flex">
+          <a href="#preview" className="transition-colors hover:text-foreground">Preview</a>
           <a href="#about" className="transition-colors hover:text-foreground">About</a>
           <a href="#login" className="transition-colors hover:text-foreground">Sign in</a>
         </div>

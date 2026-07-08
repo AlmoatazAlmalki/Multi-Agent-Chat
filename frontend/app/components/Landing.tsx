@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { FloatingIconsHero, type FloatingIconsHeroProps } from "@/components/ui/floating-icons-hero-section";
+import AppPreview from "./AppPreview";
 import ButtonSocialIconDemo from "./ButtonSocialIconDemo";
 import Login from "./Login";
 import Navbar from "./Navbar";
@@ -154,6 +155,27 @@ export default function Landing({ onAuth }: { onAuth: (token: string, user: User
           ctaHref="#login"
           icons={landingIcons}
         />
+
+        {/* Live product preview — the workspace in action, looping */}
+        <section id="preview" className="mx-auto w-full max-w-4xl px-6 pb-8 pt-4">
+          <Reveal>
+            <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">
+              See it{" "}
+              <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-indigo-400 bg-clip-text text-transparent">
+                in action
+              </span>
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-relaxed text-muted-foreground">
+              One request in — the whole team goes to work. This is the actual workspace flow,
+              from your message to an approved commit.
+            </p>
+          </Reveal>
+          <Reveal delay={120}>
+            <div className="mt-8">
+              <AppPreview />
+            </div>
+          </Reveal>
+        </section>
 
         {/* About — what Cortex AI is and what it does */}
         <section id="about" className="mx-auto w-full max-w-5xl px-6 py-24">
