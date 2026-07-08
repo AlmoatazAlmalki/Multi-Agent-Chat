@@ -14,7 +14,7 @@ interface IconProps {
 
 // Interface for the main hero component's props.
 export interface FloatingIconsHeroProps {
-  title: string;
+  title: React.ReactNode;
   subtitle: string;
   ctaText: string;
   ctaHref: string;
@@ -112,7 +112,7 @@ const Icon = ({
 
 const FloatingIconsHero = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & FloatingIconsHeroProps
+  Omit<React.HTMLAttributes<HTMLDivElement>, "title"> & FloatingIconsHeroProps
 >(({ className, title, subtitle, ctaText, ctaHref, icons, ...props }, ref) => {
   // Refs to track the raw mouse position
   const mouseX = React.useRef(0);
@@ -148,7 +148,7 @@ const FloatingIconsHero = React.forwardRef<
 
       {/* Container for the foreground content */}
       <div className="relative z-10 text-center px-4">
-        <h1 className="text-5xl md:text-7xl font-bold tracking-tight bg-gradient-to-b from-foreground to-foreground/70 text-transparent bg-clip-text">
+        <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-foreground">
           {title}
         </h1>
         <p className="mt-6 max-w-xl mx-auto text-lg text-muted-foreground">

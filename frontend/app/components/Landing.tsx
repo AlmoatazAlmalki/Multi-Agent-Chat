@@ -141,7 +141,14 @@ export default function Landing({ onAuth }: { onAuth: (token: string, user: User
 
       <div className="relative z-10">
         <FloatingIconsHero
-          title="Coding with Cortex AI"
+          title={
+            <>
+              Coding with{" "}
+              <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-indigo-400 bg-clip-text text-transparent">
+                Cortex AI
+              </span>
+            </>
+          }
           subtitle="Your private AI dev team — Manager, Planner, Architect, Coder and QA collaborating in real time to turn your idea into shipped code."
           ctaText="Start building"
           ctaHref="#login"
