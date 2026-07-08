@@ -58,6 +58,69 @@ body {
   font-family: var(--font-sans);
 }
 
+/* ============================================================
+   Glassmorphism system
+   ============================================================ */
+
+/* Frosted-glass surfaces. `glass` = light panel, `glass-strong` = card/modal.
+   Defined via @apply so Tailwind emits the cross-browser (unprefixed) backdrop-filter — a raw
+   `backdrop-filter` property gets minified to -webkit-only by Lightning CSS and fails in Chromium. */
+.glass {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  @apply backdrop-blur-xl backdrop-saturate-150;
+}
+.glass-strong {
+  background-color: rgba(17, 17, 22, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  @apply backdrop-blur-2xl backdrop-saturate-150;
+}
+.glass-hover {
+  @apply transition-all duration-300;
+}
+.glass-hover:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: rgba(139, 92, 246, 0.4);
+  box-shadow: 0 8px 40px -12px rgba(124, 58, 237, 0.35);
+}
+
+/* Ambient glow orbs — place inside a `relative` container as background depth. */
+.glow-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.45;
+  pointer-events: none;
+  z-index: 0;
+  animation: glow-drift 18s ease-in-out infinite alternate;
+}
+@keyframes glow-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(24px, -28px, 0) scale(1.12); }
+}
+
+/* Scroll-reveal (paired with the <Reveal> client component). */
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.reveal { opacity: 0; will-change: opacity, transform; }
+.reveal.is-in { animation: reveal-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+/* Message entrance for the chat. */
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.msg-in { animation: msg-in 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-orb { animation: none; }
+  .reveal { opacity: 1; }
+  .reveal.is-in { animation: none; }
+  .msg-in { animation: none; }
+}
+
 /* Slim dark scrollbars to match the Slack/Discord-style shell */
 * {
   scrollbar-width: thin;

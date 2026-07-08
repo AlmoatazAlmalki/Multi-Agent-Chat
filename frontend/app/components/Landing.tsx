@@ -4,6 +4,8 @@ import * as React from "react";
 import { FloatingIconsHero, type FloatingIconsHeroProps } from "@/components/ui/floating-icons-hero-section";
 import ButtonSocialIconDemo from "./ButtonSocialIconDemo";
 import Login from "./Login";
+import Navbar from "./Navbar";
+import Reveal from "./Reveal";
 import type { User } from "../lib/types";
 
 // --- Stylized tech logo SVGs floating behind the hero title ---
@@ -124,61 +126,86 @@ const FEATURES = [
   { title: "Direct agent rooms", desc: "Chat one-on-one with the Planner, Architect, Coder or QA when you need to." },
 ];
 
-/** Pre-login landing: hero → what-the-site-does (About) → login form (#login). */
+/** Pre-login landing: glass navbar → hero → what-the-site-does (About) → login form (#login). */
 export default function Landing({ onAuth }: { onAuth: (token: string, user: User) => void }) {
   return (
-    <div className="flex flex-col">
-      <FloatingIconsHero
-        title="Coding with Cortex AI"
-        subtitle="Your private AI dev team — Manager, Planner, Architect, Coder and QA collaborating in real time to turn your idea into shipped code."
-        ctaText="Start building"
-        ctaHref="#login"
-        icons={landingIcons}
-      />
+    <div id="top" className="relative flex flex-col overflow-hidden">
+      {/* Ambient glow field behind everything */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
+        <div className="glow-orb left-[-8%] top-[-6%] h-[420px] w-[420px] bg-violet-600/40" />
+        <div className="glow-orb right-[-10%] top-[30%] h-[480px] w-[480px] bg-indigo-600/30" style={{ animationDelay: "-6s" }} />
+        <div className="glow-orb bottom-[-10%] left-[25%] h-[420px] w-[420px] bg-fuchsia-600/20" style={{ animationDelay: "-11s" }} />
+      </div>
 
-      {/* About — what Cortex AI is and what it does */}
-      <section id="about" className="mx-auto w-full max-w-5xl px-6 py-20">
-        <h2 className="text-center text-3xl font-bold tracking-tight">What is Cortex AI?</h2>
-        <p className="mx-auto mt-4 max-w-2xl text-center text-[15px] leading-relaxed text-muted-foreground">
-          Cortex AI is a private platform where a team of five AI agents builds software for you.
-          You describe what you want in plain words — the team plans it, designs it, writes the code,
-          reviews it and records the approved build to your GitHub. You watch every step happen live,
-          in one chat.
-        </p>
+      <Navbar />
 
-        {/* Pipeline */}
-        <div className="mt-12 grid gap-3 sm:grid-cols-5">
-          {PIPELINE.map((p, i) => (
-            <div key={p.role} className="relative rounded-xl border border-border bg-card p-4">
-              <div className="flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-full ${p.color}`} />
-                <span className="text-sm font-semibold">{p.role}</span>
-                <span className="ml-auto text-[10px] text-muted-foreground">{i + 1}</span>
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{p.desc}</p>
+      <div className="relative z-10">
+        <FloatingIconsHero
+          title="Coding with Cortex AI"
+          subtitle="Your private AI dev team — Manager, Planner, Architect, Coder and QA collaborating in real time to turn your idea into shipped code."
+          ctaText="Start building"
+          ctaHref="#login"
+          icons={landingIcons}
+        />
+
+        {/* About — what Cortex AI is and what it does */}
+        <section id="about" className="mx-auto w-full max-w-5xl px-6 py-24">
+          <Reveal>
+            <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">
+              What is{" "}
+              <span className="bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent">
+                Cortex AI
+              </span>
+              ?
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-center text-[15px] leading-relaxed text-muted-foreground">
+              Cortex AI is a private platform where a team of five AI agents builds software for you.
+              You describe what you want in plain words — the team plans it, designs it, writes the code,
+              reviews it and records the approved build to your GitHub. You watch every step happen live,
+              in one chat.
+            </p>
+          </Reveal>
+
+          {/* Pipeline */}
+          <div className="mt-14 grid gap-3 sm:grid-cols-5">
+            {PIPELINE.map((p, i) => (
+              <Reveal key={p.role} delay={i * 70}>
+                <div className="glass glass-hover h-full rounded-2xl p-4">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full ${p.color} shadow-[0_0_12px_currentColor]`} />
+                    <span className="text-sm font-semibold">{p.role}</span>
+                    <span className="ml-auto text-[10px] text-muted-foreground">{i + 1}</span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{p.desc}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
+          {/* Features */}
+          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f, i) => (
+              <Reveal key={f.title} delay={i * 60}>
+                <div className="glass glass-hover h-full rounded-2xl p-5">
+                  <div className="text-sm font-semibold">{f.title}</div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{f.desc}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
+          {/* Quick social sign-in */}
+          <Reveal delay={120}>
+            <div className="mt-16 text-center">
+              <div className="mb-4 text-sm text-muted-foreground">Sign in with</div>
+              <ButtonSocialIconDemo />
             </div>
-          ))}
-        </div>
+          </Reveal>
+        </section>
 
-        {/* Features */}
-        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="rounded-xl border border-border bg-card/60 p-4">
-              <div className="text-sm font-semibold">{f.title}</div>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{f.desc}</p>
-            </div>
-          ))}
+        <div id="login" className="flex min-h-screen items-center justify-center px-6 pb-24">
+          <Login onAuth={onAuth} />
         </div>
-
-        {/* Quick social sign-in */}
-        <div className="mt-14 text-center">
-          <div className="mb-4 text-sm text-muted-foreground">Sign in with</div>
-          <ButtonSocialIconDemo />
-        </div>
-      </section>
-
-      <div id="login" className="flex min-h-screen items-center justify-center">
-        <Login onAuth={onAuth} />
       </div>
     </div>
   );

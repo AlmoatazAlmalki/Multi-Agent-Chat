@@ -410,17 +410,26 @@ export default function Workspace({
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden text-sm">
+    <div className="relative flex h-screen w-full overflow-hidden bg-[#0a0a0b] text-sm">
+      {/* Ambient glow behind the glass shell */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
+        <div className="glow-orb left-[-6%] top-[-8%] h-[360px] w-[360px] bg-violet-700/25" />
+        <div className="glow-orb bottom-[-10%] right-[8%] h-[420px] w-[420px] bg-indigo-700/20" style={{ animationDelay: "-8s" }} />
+      </div>
+
       {banner && (
-        <div className="fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-lg border border-violet-800/60 bg-violet-950/80 px-4 py-2 text-xs text-violet-100 shadow-xl backdrop-blur">
+        <div className="glass-strong fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-xs text-violet-100 shadow-xl">
           {banner}
         </div>
       )}
       {/* Sidebar */}
-      <aside className="flex w-64 shrink-0 flex-col border-r border-neutral-800 bg-neutral-900/40">
-        <div className="flex items-center justify-between border-b border-neutral-800 px-3 py-3">
-          <span className="font-medium">Multi-Agent</span>
-          <span className={`h-2 w-2 rounded-full ${dot}`} title={status} />
+      <aside className="glass relative z-10 flex w-64 shrink-0 flex-col border-y-0 border-l-0 border-r border-white/10">
+        <div className="flex items-center justify-between border-b border-white/10 px-3 py-3">
+          <span className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-indigo-600 text-xs font-black text-white shadow-lg shadow-violet-600/30">C</span>
+            <span className="font-semibold tracking-tight">Cortex AI</span>
+          </span>
+          <span className={`h-2 w-2 rounded-full ${dot} shadow-[0_0_8px_currentColor]`} title={status} />
         </div>
 
         <div className="px-3 py-2 text-[11px] uppercase tracking-wide text-neutral-500">Projects</div>
@@ -552,8 +561,8 @@ export default function Workspace({
       </aside>
 
       {/* Chat */}
-      <main className="flex min-w-0 flex-1 flex-col bg-neutral-950">
-        <header className="flex items-center justify-between gap-3 border-b border-neutral-800 px-4 py-3">
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="glass flex items-center justify-between gap-3 border-x-0 border-t-0 border-b border-white/10 px-4 py-3">
           <div className="min-w-0">
             <div className="font-medium">{activeThread ? threadLabel(activeThread) : "Select a project"}</div>
             <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-neutral-500">
@@ -593,8 +602,8 @@ export default function Workspace({
 
             if (m.sender === "system") {
               return (
-                <div key={m.id} className="flex justify-center">
-                  <div className="max-w-[85%] rounded-full border border-neutral-800 bg-neutral-900/50 px-3 py-1.5 text-center text-[12px] text-neutral-400">
+                <div key={m.id} className="msg-in flex justify-center">
+                  <div className="glass max-w-[85%] rounded-full px-3.5 py-1.5 text-center text-[12px] text-neutral-300">
                     {m.content}
                   </div>
                 </div>
@@ -604,7 +613,7 @@ export default function Workspace({
             return (
               <div
                 key={m.id}
-                className={`flex gap-2.5 ${isUser ? "flex-row-reverse" : ""} ${m.optimistic ? "opacity-60" : ""}`}
+                className={`msg-in flex gap-2.5 ${isUser ? "flex-row-reverse" : ""} ${m.optimistic ? "opacity-60" : ""}`}
               >
                 <Avatar role={m.sender} />
                 <div className={`flex min-w-0 max-w-[82%] flex-col ${isUser ? "items-end" : "items-start"}`}>
@@ -624,10 +633,10 @@ export default function Workspace({
                     )}
                   </div>
                   <div
-                    className={`min-w-0 rounded-2xl border px-3.5 py-2.5 ${
+                    className={`min-w-0 rounded-2xl px-3.5 py-2.5 backdrop-blur-md ${
                       isUser
-                        ? "rounded-tr-sm border-sky-900/40 bg-sky-950/30"
-                        : "rounded-tl-sm border-neutral-800 bg-neutral-900/70"
+                        ? "rounded-tr-sm border border-sky-400/20 bg-sky-500/10"
+                        : "rounded-tl-sm border border-white/10 bg-white/[0.06]"
                     }`}
                   >
                     {m.is_streaming ? (
@@ -667,8 +676,8 @@ export default function Workspace({
           )}
         </div>
 
-        <div className="border-t border-neutral-800 p-3">
-          <div className="flex items-end gap-2">
+        <div className="glass border-x-0 border-b-0 border-t border-white/10 p-3">
+          <div className="glass-strong flex items-end gap-2 rounded-2xl p-1.5">
             <textarea
               value={composer}
               onChange={(e) => setComposer(e.target.value)}
@@ -678,12 +687,12 @@ export default function Workspace({
               rows={1}
               placeholder={activeThread ? "Message the team…  (Enter to send, Shift+Enter for newline)" : "Pick a thread first"}
               disabled={!activeThread}
-              className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-[13px] outline-none focus:border-violet-500 disabled:opacity-50"
+              className="max-h-32 min-h-[38px] flex-1 resize-none bg-transparent px-3 py-2 text-[13px] outline-none placeholder:text-neutral-500 disabled:opacity-50"
             />
             <button
               onClick={sendMessage}
               disabled={!activeThread || !composer.trim() || status !== "open"}
-              className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500 disabled:opacity-40"
+              className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-violet-600/25 transition hover:scale-[1.03] hover:shadow-violet-500/40 disabled:opacity-40 disabled:shadow-none disabled:hover:scale-100"
               title={status !== "open" ? `socket ${status}` : undefined}
             >
               Send
@@ -693,7 +702,7 @@ export default function Workspace({
       </main>
 
       {/* Right panel */}
-      <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-neutral-800 bg-neutral-900/40 p-3">
+      <aside className="glass relative z-10 flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-y-0 border-r-0 border-l border-white/10 p-3">
         <section>
           <div className="mb-2 text-[11px] uppercase tracking-wide text-neutral-500">Agents</div>
           <div className="space-y-1.5">

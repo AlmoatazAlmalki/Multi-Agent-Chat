@@ -67,10 +67,10 @@ export default function Login({
   }
 
   return (
-    <div className="flex min-h-dvh flex-1 items-center justify-center bg-neutral-950 p-6">
+    <div className="flex flex-1 items-center justify-center p-6">
       <form
         onSubmit={submit}
-        className="w-full max-w-sm rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6 shadow-xl"
+        className="glass-strong w-full max-w-sm rounded-3xl p-7 shadow-2xl shadow-black/40"
       >
         <div className="mb-4 flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-violet-500" />
